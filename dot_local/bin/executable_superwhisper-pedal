@@ -1,0 +1,87 @@
+#!/usr/bin/python3
+"""Bridge a Grundig Digta Foot Control 540 (vendor HID, no evdev) to Superwhisper.
+
+Each report is 2 bytes; byte 0 is a bitmask of pressed pedals.
+"""
+import os
+import subprocess
+import sys
+import time
+
+DEVICE = os.environ.get("PEDAL_DEVICE", "/dev/grundig-pedal")
+SUPERWHISPER = os.environ.get(
+    "PEDAL_COMMAND", os.path.expanduser("~/.local/bin/superwhisper")
+)
+
+# bit -> (command on press, command on release)
+PEDALS = {
+    0x02: ("start", "stop"),  # push-to-talk
+    0x01: ("cancel", None),   # discard the recording
+    0x04: ("record", None),   # hands-free toggle
+}
+
+
+def log(message):
+    print(message, file=sys.stderr, flush=True)
+
+
+def superwhisper(command):
+    try:
+        result = subprocess.run(
+            [SUPERWHISPER, command],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=10,
+        )
+        if result.returncode:
+            log(f"{command} failed ({result.returncode}): {result.stderr.strip()}")
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log(f"{command} failed: {e}")
+
+
+def apply(prev, state):
+    for bit, (on_press, on_release) in PEDALS.items():
+        if state & bit and not prev & bit:
+            superwhisper(on_press)
+        elif prev & bit and not state & bit and on_release:
+            superwhisper(on_release)
+
+
+def run(fd):
+    state = 0
+    try:
+        while True:
+            report = os.read(fd, 64)
+            if not report:
+                raise OSError("device closed")
+            prev, state = state, report[0]
+            apply(prev, state)
+    finally:
+        apply(state, 0)  # unplugged while held: don't leave the microphone on
+
+
+def main():
+    waiting = False
+    while True:
+        try:
+            fd = os.open(DEVICE, os.O_RDONLY)
+        except OSError as e:
+            if not waiting:
+                log(f"waiting for pedal: {e}")
+                waiting = True
+            time.sleep(2)
+            continue
+        waiting = False
+        log(f"reading {DEVICE}")
+        try:
+            run(fd)
+        except OSError as e:
+            log(f"lost pedal: {e}")
+        finally:
+            os.close(fd)
+
+
+if __name__ == "__main__":
+    main()

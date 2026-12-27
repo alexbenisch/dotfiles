@@ -1,0 +1,13 @@
+[Unit]
+Description=Grundig foot pedal bridge for Superwhisper
+After=graphical-session.target superwhisper.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/superwhisper-pedal
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target
