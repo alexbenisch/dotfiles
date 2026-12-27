@@ -22,7 +22,7 @@ From `/usr/share/omarchy/default/hypr/bindings/clipboard.lua`:
 |------|--------|
 | `SUPER + C` | Universal copy (sends `Ctrl+Insert` in terminals) |
 | `SUPER + V` | Universal paste (sends `Shift+Insert` in terminals) |
-| `SUPER + CTRL + V` | Clipboard manager (`omarchy-shell shell toggle omarchy.clipboard`) |
+| `SUPER + CTRL + V` | Clipboard manager (`{ panel = "omarchy.clipboard" }`) |
 
 ### Related Commands
 
@@ -35,20 +35,32 @@ omarchy-clipboard-paste-file
 
 ## Caps Lock → Clipboard Manager
 
-### Starting Point
+Both files below are managed by chezmoi (`dot_config/hypr/input.lua` and `dot_config/hypr/bindings.lua`), so on a new machine:
+
+```bash
+chezmoi diff ~/.config/hypr/input.lua ~/.config/hypr/bindings.lua    # review first
+chezmoi apply ~/.config/hypr/input.lua ~/.config/hypr/bindings.lua
+```
+
+After editing the live files, run `chezmoi re-add` on them to update the repo.
+
+### Disabling Caps Lock
 
 Caps Lock is disabled in `~/.config/hypr/input.lua`:
 
 ```lua
 hl.config({
   input = {
-    kb_layout = "us,de",
-    kb_options = "caps:none",
+    kb_options = "caps:none,compose:ralt",
   },
 })
 ```
 
-(Omarchy's default is `compose:caps,shift:both_capslock_cancel`, i.e. Caps Lock is the Compose key.)
+(Omarchy's default is `omarchy:shift_caps_compose`: Caps Lock locks as usual and `Shift + Caps Lock` is the Compose key. Setting `kb_options` replaces it, so Compose moves to Right Alt with `compose:ralt`.)
+
+Omarchy also uses Right Alt for push-to-talk dictation. `bindings.lua` removes that with `hl.unbind("ALT + Alt_R")`; dictation stays on `ALT + SPACE` and the foot pedal.
+
+The keyboard layout is not set here; it comes from Omarchy's default.
 
 With `caps:none` the key produces no keysym (`VoidSymbol`), so it cannot be bound by name. The kernel still delivers the physical keycode, so it can be bound by **keycode 66**.
 
@@ -57,28 +69,29 @@ With `caps:none` the key produces no keysym (`VoidSymbol`), so it cannot be boun
 Appended to `~/.config/hypr/bindings.lua`:
 
 ```lua
--- Caps Lock (disabled via kb_options = "caps:none" in input.lua) opens the
--- clipboard manager. Bound by keycode since the key produces no keysym.
-o.bind("code:66", "Clipboard manager", "omarchy-menu-clipboard")
+-- Caps Lock toggles the clipboard history. Bound by keycode, since caps:none in
+-- input.lua leaves the key without a keysym.
+o.bind("code:66", "Clipboard manager", { panel = "omarchy.clipboard" })
 ```
 
-- `o.bind` is Omarchy's helper (`/usr/share/omarchy/default/hypr/helpers.lua`); it wraps `hl.bind` and turns a string into `exec_cmd`.
+- `o.bind` is Omarchy's helper (`/usr/share/omarchy/default/hypr/helpers.lua`); it wraps `hl.bind`. `{ panel = ... }` toggles a shell panel, the same form Omarchy uses for `SUPER + CTRL + V`.
 - `code:N` syntax is also used by Omarchy's own defaults (e.g. `SUPER + SHIFT + code:201`).
 - `SUPER + CTRL + V` keeps working as well.
 
 ### Apply and Verify
 
 ```bash
-hyprctl reload && hyprctl configerrors      # should print "ok"
-hyprctl binds | grep -B6 -A3 'description: Clipboard manager'
+hyprctl reload && hyprctl configerrors      # should print "ok" and no errors
+hyprctl binds | grep -B8 -A3 'description: Clipboard manager'
 ```
 
-Expected entry:
+Expected entry (shortened), next to the `SUPER + CTRL + V` one:
 
 ```
-bindd
+bind
 	modmask: 0
 	key: code:66
+	keycode: 66
 	description: Clipboard manager
 ```
 
@@ -98,4 +111,4 @@ Caps Lock is evdev `58` → XKB `66`.
 
 ### Revert
 
-Delete the `o.bind("code:66", ...)` lines from `~/.config/hypr/bindings.lua` (a backup exists as `bindings.lua.bak.<timestamp>`) and run `hyprctl reload`.
+Delete the `o.bind("code:66", ...)` lines from `~/.config/hypr/bindings.lua` and the `kb_options` block from `~/.config/hypr/input.lua` (this also moves Compose back to `Shift + Caps Lock`; delete the `hl.unbind("ALT + Alt_R")` line too to restore push-to-talk), run `hyprctl reload`, then `chezmoi re-add` both files.
