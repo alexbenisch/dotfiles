@@ -21,9 +21,14 @@ set -o vi
 
 export VISUAL=nvim
 export EDITOR=nvim
-export TERM="tmux-256color"
+# TERM is set by the terminal or tmux; don't override it here
+export BROWSER="${BROWSER:-google-chrome-stable}"
 
-export BROWSER="google-chrome-stable"
+# Omarchy environment, aliases and functions (own aliases below take precedence)
+if [[ -r /usr/share/omarchy/default/bash/env-bootstrap ]]; then
+  source /usr/share/omarchy/default/bash/env-bootstrap
+  source "$OMARCHY_PATH/default/bash/aliases"
+fi
 
 # Directories
 
@@ -31,6 +36,7 @@ export REPOS="$HOME/repos"
 export GITUSER="alexbenisch"
 export GHREPOS="$REPOS/github.com/$GITUSER"
 export DOTFILES="$GHREPOS/dotfiles"
+[[ -d $DOTFILES ]] || export DOTFILES="$HOME/dotfiles"
 export SCRIPTS="$DOTFILES/scripts"
 export NEXTCLOUD="$HOME/Nextcloud/"
 #export GNUPGHOME="~/.gnupg/"
@@ -43,9 +49,15 @@ export NEXTCLOUD="$HOME/Nextcloud/"
 #export GPG_TTY=$(tty)
 #gpg-connect-agent updatestartuptty /bye >/dev/null
 
-# Start SSH agent if not already running
+# Share one ssh-agent between all shells instead of starting one per terminal
 if [ -z "$SSH_AUTH_SOCK" ]; then
-    eval $(ssh-agent -s) > /dev/null
+    export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-$HOME/.ssh}/ssh-agent.socket"
+    ssh-add -l >/dev/null 2>&1
+    if [ $? -eq 2 ]; then
+        mkdir -p -m 700 "${SSH_AUTH_SOCK%/*}"
+        rm -f "$SSH_AUTH_SOCK"
+        ssh-agent -a "$SSH_AUTH_SOCK" >/dev/null
+    fi
 fi
 
 #alias conflicts="systemctl --type=service"
@@ -91,7 +103,7 @@ bindkey '^R' fzf-history-widget
 # ~~~~~~~~~~~~~~~ Mise ~~~~~~~~~~~~~~~~~~~~~~~~
 
 if command -v mise > /dev/null ; then
-  eval "$($HOME/.local/bin/mise activate zsh)"
+  eval "$(mise activate zsh)"
 fi
 
 # ~~~~~~~~~~~~~~~ Path configuration ~~~~~~~~~~~~~~~~~~~~~~~~

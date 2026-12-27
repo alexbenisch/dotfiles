@@ -1,12 +1,12 @@
+# Share one ssh-agent between all shells instead of starting one per terminal
 if [ -z "$SSH_AUTH_SOCK" ]; then
-   # Check for a currently running instance of the agent
-   RUNNING_AGENT="`ps -ax | grep 'ssh-agent -s' | grep -v grep | wc -l | tr -d '[:space:]'`"
-   if [ "$RUNNING_AGENT" = "0" ]; then
-        # Launch a new instance of the agent
-        ssh-agent -s &> $HOME/.ssh/ssh-agent
-   fi
-   eval `cat $HOME/.ssh/ssh-agent`
+    export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-$HOME/.ssh}/ssh-agent.socket"
+    ssh-add -l >/dev/null 2>&1
+    if [ $? -eq 2 ]; then
+        mkdir -p -m 700 "${SSH_AUTH_SOCK%/*}"
+        rm -f "$SSH_AUTH_SOCK"
+        ssh-agent -a "$SSH_AUTH_SOCK" >/dev/null
+    fi
 fi
 
 export SSH_AGENT_SOCK=$SSH_AUTH_SOCK
-
