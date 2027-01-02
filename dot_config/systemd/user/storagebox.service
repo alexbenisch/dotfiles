@@ -1,0 +1,18 @@
+[Unit]
+Description=Hetzner Storage Box mounted at ~/StorageBox
+# Keep trying while there is no network
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+# Clear a mount left behind by a crash
+ExecStartPre=-/usr/bin/fusermount3 -uzq %h/StorageBox
+ExecStartPre=/usr/bin/mkdir -p %h/StorageBox
+# "storagebox" is the host entry in ~/.ssh/config
+ExecStart=/usr/bin/sshfs -f storagebox: %h/StorageBox -o idmap=user,BatchMode=yes,ConnectTimeout=10,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3
+ExecStop=/usr/bin/fusermount3 -uz %h/StorageBox
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
