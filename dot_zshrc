@@ -66,6 +66,12 @@ export PATH="${PATH}:/home/alex/bin"
 # (optional, aber sinnvoll beim Debuggen oder Testen)
 [[ -f ~/.zshenv ]] && source ~/.zshenv
 
+
+
+export ZSH_CACHE_DIR="$HOME/.cache/oh-my-zsh"
+mkdir -p "$ZSH_CACHE_DIR/completions"
+
+
 # ~~~~~~~~~~~~~~~ Antigen Plugin Manager ~~~~~~~~~~~~~~~~~~~~~~~~
 
 # Load antigen
