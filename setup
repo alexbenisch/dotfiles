@@ -220,6 +220,30 @@ if ! command -v tmux >/dev/null; then
   fi
 fi
 
+# Install pass (password manager) if not present. Optional, and not in every
+# distro's base repositories (EPEL on RHEL), so a failure doesn't stop setup.
+if ! command -v pass >/dev/null; then
+  echo "🔐 Installing pass..."
+  if command -v apt >/dev/null; then
+    sudo apt update && sudo apt install -y pass || true
+  elif command -v yum >/dev/null; then
+    sudo yum install -y pass || true
+  elif command -v dnf >/dev/null; then
+    sudo dnf install -y pass || true
+  elif command -v pacman >/dev/null; then
+    sudo pacman -S --noconfirm pass || true
+  elif command -v apk >/dev/null; then
+    sudo apk update && sudo apk add pass || true
+  elif command -v brew >/dev/null; then
+    brew install pass || true
+  fi
+  if command -v pass >/dev/null; then
+    echo "✅ pass installed"
+  else
+    echo "⚠️  Could not install pass. Please install it manually."
+  fi
+fi
+
 # Validate tmux configuration and install tpm if needed
 if command -v tmux >/dev/null; then
   mkdir -p "$XDG_CONFIG_HOME"/tmux/plugins
@@ -532,6 +556,7 @@ echo "   - flux version: GitOps toolkit"
 echo "   - k9s version: Kubernetes TUI"
 echo "   - cz version: commitizen (commit message tool)"
 echo "   - tmux -V: terminal multiplexer"
+echo "   - pass version: password manager (needs your GPG key and ~/.password-store)"
 echo "4. Additional tools to install manually if needed:"
 echo "   - docker: for containerization"
 echo ""
